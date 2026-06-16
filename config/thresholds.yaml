@@ -1,0 +1,9 @@
+memory:
+  pga_cache_hit_ratio_min: 95.0
+  buffer_cache_hit_ratio_min: 90.0
+  top_n_sql: 10
+  top_n_segments: 10
+
+escalation:
+  os_reserved_gb: 6
+  sga_pga_ratio: 0.70
