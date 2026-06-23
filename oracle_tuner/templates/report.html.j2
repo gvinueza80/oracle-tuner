@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Oracle Tuner — {{ db_name }} — {{ run_at.strftime('%Y-%m-%d %H:%M:%S') }}</title>
+    <style>
+        body { font-family: monospace; margin: 2em; background: #1e1e1e; color: #d4d4d4; }
+        h1 { color: #569cd6; }
+        h2 { color: #4ec9b0; border-bottom: 1px solid #444; padding-bottom: 4px; }
+        h3 { color: #9cdcfe; }
+        .pass { color: #4ec9b0; font-weight: bold; }
+        .fail { color: #f44747; font-weight: bold; }
+        .escalation { color: #ce9178; }
+        table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 0.9em; }
+        th { background: #264f78; color: #d4d4d4; padding: 6px 12px; text-align: left; }
+        td { padding: 4px 12px; border-bottom: 1px solid #333; }
+        tr:hover { background: #2d2d2d; }
+        code { background: #2d2d2d; padding: 2px 6px; border-radius: 3px; font-size: 0.95em; }
+        ol { padding-left: 1.5em; }
+        li { margin: 0.4em 0; }
+        .summary { background: #264f78; padding: 1em; border-radius: 4px; margin-top: 2em; }
+        .section { margin-bottom: 2em; }
+        .meta { color: #888; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <h1>Oracle Tuner Report</h1>
+    <p class="meta">
+        <strong>Database:</strong> {{ db_name }}
+        &nbsp;|&nbsp;
+        <strong>Run:</strong> {{ run_at.strftime('%Y-%m-%d %H:%M:%S') }}
+    </p>
+
+    {% for result in results %}
+    <div class="section">
+        <h2>
+            <span class="{{ result.status | lower }}">{{ result.status }}</span>
+            &mdash; {{ result.name }}
+        </h2>
+        <p>
+            Metric: <strong>{{ '%.1f' | format(result.metric_value) }}{{ result.unit }}</strong>
+            &nbsp;|&nbsp;
+            Threshold: {{ result.threshold }}{{ result.unit }}
+        </p>
+
+        {% if result.root_causes %}
+        <h3>Root Causes</h3>
+        {% for rc in result.root_causes %}
+        <p><strong>{{ rc.description }}</strong></p>
+        {% if rc.rows %}
+        <table>
+            <thead>
+                <tr>{% for col in rc.rows[0].keys() %}<th>{{ col }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for row in rc.rows %}
+                <tr>{% for val in row.values() %}<td>{{ val }}</td>{% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+        {% endfor %}
+        {% endif %}
+
+        {% if result.recommendations %}
+        <h3>Recommended Actions</h3>
+        <ol>
+        {% for rec in result.recommendations %}
+            {% if rec.is_escalation %}
+            <li class="escalation">
+                <strong>[ESCALATION — apply only if targeted fixes do not resolve the issue]</strong><br>
+                <code>{{ rec.action }}</code>
+                {% if rec.rollback %}
+                <br><small>Rollback: <code>{{ rec.rollback }}</code></small>
+                {% endif %}
+            </li>
+            {% else %}
+            <li><code>{{ rec.action }}</code></li>
+            {% endif %}
+        {% endfor %}
+        </ol>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="summary">
+        <strong>Summary:</strong>
+        {{ results | length }} checks &nbsp;|&nbsp;
+        <span class="fail">{{ results | selectattr('status', 'equalto', 'FAIL') | list | length }} FAILED</span>
+        &nbsp;|&nbsp;
+        <span class="pass">{{ results | selectattr('status', 'equalto', 'PASS') | list | length }} PASSED</span>
+    </div>
+</body>
+</html>
